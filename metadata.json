@@ -1,0 +1,6 @@
+{
+  "name": "ZapFlow AI",
+  "description": "Automação inteligente de WhatsApp com agente de IA, base de conhecimento, mensagens em tempo real, qualificação de leads e painel administrativo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

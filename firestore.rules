@@ -1,0 +1,283 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerEmailAdmin() {
+      return isSignedIn() &&
+        request.auth.token.get('email_verified', false) == true &&
+        request.auth.token.get('email', '') == 'belitocandido60@gmail.com';
+    }
+
+    function isAdmin() {
+      return isOwnerEmailAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidAdminRecord(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isValidTimestamp(data.grantedAt);
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.email is string && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isOptionalString(data, 'phoneNumber', 32) &&
+        data.role in ['user', 'admin'] &&
+        data.accountStatus in ['active', 'restricted'] &&
+        isOptionalString(data, 'restrictionReason', 300) &&
+        data.emailVerifiedFlag is bool &&
+        isOptionalBool(data, 'emailVerifiedNoticeSent') &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAgentSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 60 &&
+        isOptionalString(data, 'businessName', 80) &&
+        data.tone in ['Consultivo', 'Amigável', 'Formal', 'Direto'] &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 20 &&
+        data.systemPrompt is string && data.systemPrompt.size() >= 1 && data.systemPrompt.size() <= 2000 &&
+        isOptionalString(data, 'greetingMessage', 500) &&
+        isOptionalString(data, 'qualificationCriteria', 1000) &&
+        isOptionalString(data, 'fallbackMessage', 500) &&
+        data.autoReplyActive is bool &&
+        isOptionalString(data, 'whatsappNumber', 32) &&
+        data.whatsappStatus in ['disconnected', 'pairing', 'connected'] &&
+        data.whatsappConnectionMode in ['qr', 'phone_code', 'cloud_api'] &&
+        isOptionalString(data, 'whatsappBridgeUrl', 300) &&
+        isOptionalString(data, 'whatsappPairingCode', 32) &&
+        data.aiProvider in ['firebase_gemini', 'openai_compatible', 'custom_webhook'] &&
+        data.aiModelName is string && data.aiModelName.size() >= 1 && data.aiModelName.size() <= 80 &&
+        isOptionalString(data, 'aiCustomEndpoint', 300) &&
+        isOptionalString(data, 'aiApiKeyMask', 40) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidKnowledgeEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.category in ['Preços', 'Serviços', 'FAQ', 'Políticas', 'Horários', 'Geral'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+        data.enabled is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 80 &&
+        data.contactPhone is string && data.contactPhone.size() >= 3 && data.contactPhone.size() <= 32 &&
+        isOptionalString(data, 'lastMessage', 1000) &&
+        data.leadStatus in ['new', 'qualifying', 'qualified', 'disqualified', 'human_handoff'] &&
+        data.leadScore is int && data.leadScore >= 0 && data.leadScore <= 100 &&
+        isOptionalString(data, 'leadSummary', 1000) &&
+        data.aiAutoReply is bool &&
+        data.unreadCount is int && data.unreadCount >= 0 && data.unreadCount <= 9999 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data, userId, conversationId) {
+      return data.userId is string && data.userId == userId &&
+        data.conversationId is string && data.conversationId == conversationId &&
+        data.sender in ['contact', 'agent', 'ai'] &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 4000 &&
+        data.deliveryStatus in ['sent', 'delivered', 'read', 'simulated_bridge'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAnalystChat(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 6000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    // Trusted admin records (self-get allowed to inspect status; mutations strictly owner-admin only)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminUid) && isOwnerEmailAdmin() &&
+        incoming().keys().hasAll(['email', 'grantedAt']) &&
+        incoming().keys().hasOnly(['email', 'grantedAt']) &&
+        isValidAdminRecord(incoming());
+      allow delete: if isValidId(adminUid) && isOwnerEmailAdmin();
+    }
+
+    // User accounts with admin-controlled restriction status
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'accountStatus', 'emailVerifiedFlag', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'displayName', 'phoneNumber', 'role', 'accountStatus', 'restrictionReason', 'emailVerifiedFlag', 'emailVerifiedNoticeSent', 'createdAt', 'updatedAt']) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().role == 'user' &&
+        incoming().accountStatus == 'active' &&
+        (!('restrictionReason' in incoming()) || incoming().restrictionReason == '');
+
+      allow update: if isValidId(userId) && isSignedIn() &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'restrictionReason', 'role', 'updatedAt'])) ||
+          (isOwner(userId) &&
+            incoming().accountStatus == existing().accountStatus &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneNumber', 'emailVerifiedFlag', 'emailVerifiedNoticeSent', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Agent profile + WhatsApp connection + AI API configuration
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && settingId == 'agent' && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'agentName', 'tone', 'language', 'systemPrompt', 'autoReplyActive', 'whatsappStatus', 'whatsappConnectionMode', 'aiProvider', 'aiModelName', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'agentName', 'businessName', 'tone', 'language', 'systemPrompt', 'greetingMessage', 'qualificationCriteria', 'fallbackMessage', 'autoReplyActive', 'whatsappNumber', 'whatsappStatus', 'whatsappConnectionMode', 'whatsappBridgeUrl', 'whatsappPairingCode', 'aiProvider', 'aiModelName', 'aiCustomEndpoint', 'aiApiKeyMask', 'createdAt', 'updatedAt']) &&
+          isValidAgentSettings(incoming(), userId);
+
+        allow update: if isValidId(userId) && settingId == 'agent' && isOwner(userId) &&
+          isValidAgentSettings(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'agentName', 'businessName', 'tone', 'language', 'systemPrompt',
+            'greetingMessage', 'qualificationCriteria', 'fallbackMessage',
+            'autoReplyActive', 'whatsappNumber', 'whatsappStatus',
+            'whatsappConnectionMode', 'whatsappBridgeUrl', 'whatsappPairingCode',
+            'aiProvider', 'aiModelName', 'aiCustomEndpoint', 'aiApiKeyMask', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+      }
+
+      // Knowledge base entries
+      match /knowledge/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(entryId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'title', 'category', 'content', 'enabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'category', 'content', 'enabled', 'createdAt', 'updatedAt']) &&
+          isValidKnowledgeEntry(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(entryId) && isOwner(userId) &&
+          isValidKnowledgeEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'content', 'enabled', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+
+      // WhatsApp conversations & lead qualification state
+      match /conversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(conversationId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'contactName', 'contactPhone', 'leadStatus', 'leadScore', 'aiAutoReply', 'unreadCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'contactName', 'contactPhone', 'lastMessage', 'leadStatus', 'leadScore', 'leadSummary', 'aiAutoReply', 'unreadCount', 'createdAt', 'updatedAt']) &&
+          isValidConversation(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(conversationId) && isOwner(userId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'contactName', 'contactPhone', 'lastMessage', 'leadStatus',
+            'leadScore', 'leadSummary', 'aiAutoReply', 'unreadCount', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+
+        // Real-time messages within a conversation
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+
+          allow create: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId) &&
+            incoming().keys().hasAll(['userId', 'conversationId', 'sender', 'body', 'deliveryStatus', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'conversationId', 'sender', 'body', 'deliveryStatus', 'createdAt']) &&
+            isValidMessage(incoming(), userId, conversationId);
+
+          allow update: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId) &&
+            isValidMessage(incoming(), userId, conversationId) &&
+            incoming().userId == existing().userId &&
+            incoming().conversationId == existing().conversationId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['deliveryStatus']);
+
+          allow delete: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId);
+        }
+      }
+
+      // Internal AI lead analyst chat history
+      match /analystChats/{chatId} {
+        allow get: if isValidId(userId) && isValidId(chatId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(chatId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'role', 'content', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'role', 'content', 'createdAt']) &&
+          isValidAnalystChat(incoming(), userId);
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(chatId) && isOwner(userId);
+      }
+    }
+  }
+}

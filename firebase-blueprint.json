@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Verified administrator email address."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp set via FieldValue.serverTimestamp() when granted."
+        }
+      },
+      "required": ["email", "grantedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Registered app user account with status controlled by admin.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address from Google Sign-In."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full display name (1-80 chars)."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Optional WhatsApp contact phone number."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Account role; clients can only create with 'user'."
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "restricted"],
+          "description": "Access control status managed exclusively by admin."
+        },
+        "restrictionReason": {
+          "type": "string",
+          "description": "Optional note explaining why access was restricted."
+        },
+        "emailVerifiedFlag": {
+          "type": "boolean",
+          "description": "Mirrors Firebase Auth email verification status."
+        },
+        "emailVerifiedNoticeSent": {
+          "type": "boolean",
+          "description": "Tracks if user requested a verification reminder email."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "displayName",
+        "role",
+        "accountStatus",
+        "emailVerifiedFlag",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AgentSettings": {
+      "title": "AgentSettings",
+      "description": "Per-user AI agent profile, WhatsApp connection, and AI API provider configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "agentName": { "type": "string" },
+        "businessName": { "type": "string" },
+        "tone": {
+          "type": "string",
+          "enum": ["Consultivo", "Amigável", "Formal", "Direto"]
+        },
+        "language": { "type": "string" },
+        "systemPrompt": { "type": "string" },
+        "greetingMessage": { "type": "string" },
+        "qualificationCriteria": { "type": "string" },
+        "fallbackMessage": { "type": "string" },
+        "autoReplyActive": { "type": "boolean" },
+        "whatsappNumber": { "type": "string" },
+        "whatsappStatus": {
+          "type": "string",
+          "enum": ["disconnected", "pairing", "connected"]
+        },
+        "whatsappConnectionMode": {
+          "type": "string",
+          "enum": ["qr", "phone_code", "cloud_api"]
+        },
+        "whatsappBridgeUrl": { "type": "string" },
+        "whatsappPairingCode": { "type": "string" },
+        "aiProvider": {
+          "type": "string",
+          "enum": ["firebase_gemini", "openai_compatible", "custom_webhook"]
+        },
+        "aiModelName": { "type": "string" },
+        "aiCustomEndpoint": { "type": "string" },
+        "aiApiKeyMask": { "type": "string" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "agentName",
+        "tone",
+        "language",
+        "systemPrompt",
+        "autoReplyActive",
+        "whatsappStatus",
+        "whatsappConnectionMode",
+        "aiProvider",
+        "aiModelName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KnowledgeEntry": {
+      "title": "KnowledgeEntry",
+      "description": "Knowledge base article used to ground AI WhatsApp replies.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["Preços", "Serviços", "FAQ", "Políticas", "Horários", "Geral"]
+        },
+        "content": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "content",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "WhatsApp contact conversation thread and AI lead qualification state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "contactName": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "leadStatus": {
+          "type": "string",
+          "enum": ["new", "qualifying", "qualified", "disqualified", "human_handoff"]
+        },
+        "leadScore": { "type": "integer" },
+        "leadSummary": { "type": "string" },
+        "aiAutoReply": { "type": "boolean" },
+        "unreadCount": { "type": "integer" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "contactName",
+        "contactPhone",
+        "leadStatus",
+        "leadScore",
+        "aiAutoReply",
+        "unreadCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Individual chat message inside a WhatsApp conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "sender": {
+          "type": "string",
+          "enum": ["contact", "agent", "ai"]
+        },
+        "body": { "type": "string" },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["sent", "delivered", "read", "simulated_bridge"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "conversationId",
+        "sender",
+        "body",
+        "deliveryStatus",
+        "createdAt"
+      ]
+    },
+    "AnalystChatMessage": {
+      "title": "AnalystChatMessage",
+      "description": "Message in the internal AI Lead Analyst chat.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": { "type": "string" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "role", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role records."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User accounts with admin-controlled restriction status."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AgentSettings" },
+      "description": "Agent profile, WhatsApp connection, and AI API configuration."
+    },
+    "/users/{userId}/knowledge/{entryId}": {
+      "schema": { "$ref": "#/entities/KnowledgeEntry" },
+      "description": "User knowledge base documents."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "WhatsApp conversations and lead qualification metrics."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Real-time WhatsApp messages for a conversation."
+    },
+    "/users/{userId}/analystChats/{chatId}": {
+      "schema": { "$ref": "#/entities/AnalystChatMessage" },
+      "description": "Internal AI chat for reviewing qualified leads."
+    }
+  }
+}
